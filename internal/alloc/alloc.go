@@ -18,6 +18,11 @@ func New(calls *call.Registry, cabins *cabin.Registry, rescue *rescue.Manager) *
 }
 
 func (a *Allocator) available(snap model.CabinSnapshot) bool {
+    // A cabin in an active rescue must never be assigned new hall calls,
+    // otherwise the rescue flow is interrupted and trapped passengers wait longer.
+    if a.rescue.Active(snap.ID) {
+        return false
+    }
     if snap.Load >= snap.Capacity {
         return false
     }

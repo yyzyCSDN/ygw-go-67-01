@@ -34,15 +34,18 @@ func (m *Manager) Alarm(cabinID int) error {
 }
 
 func (m *Manager) Start(cabinID int) error {
-    m.mu.Lock()
-    cur := m.states[cabinID]
-    if !model.RescueCanTransition(cur, model.RescueRescuing) {
-        m.mu.Unlock()
-        return fmt.Errorf("cannot start rescue from %v", cur)
-    }
-    m.states[cabinID] = model.RescueRescuing
-    m.mu.Unlock()
-    return nil
+	m.mu.Lock()
+	cur := m.states[cabinID]
+	if !model.RescueCanTransition(cur, model.RescueRescuing) {
+		m.mu.Unlock()
+		return fmt.Errorf("cannot start rescue from %v", cur)
+	}
+	m.states[cabinID] = model.RescueRescuing
+	m.mu.Unlock()
+	// Sync the rescue state into the cabin so the allocator treats it as
+	// unavailable and the cabin loop leaves it alone while rescuing.
+	m.cabins.SetRescuing(cabinID, true)
+	return nil
 }
 func (m *Manager) Complete(cabinID int) error {
 	m.mu.Lock()

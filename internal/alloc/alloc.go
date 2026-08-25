@@ -60,17 +60,22 @@ func (a *Allocator) Claim(callID int, cabinID int) bool {
 	return a.calls.Claim(callID, cabinID)
 }
 
+// AssignNext pulls the head of the pending-call queue and assigns it to the
+// best available cabin. When the queue is empty Next reports an explicit
+// empty result (ok == false); AssignNext propagates that as (0, false) instead
+// of dereferencing a missing head, so the idle group-control tick no longer
+// panics when there are no hall calls (e.g. overnight).
 func (a *Allocator) AssignNext() (int, bool) {
-    item, ok := a.calls.Next()
-    if !ok {
-        return 0, false
-    }
-    cabinID, ok := a.Choose(*item)
-    if !ok {
-        return 0, false
-    }
-    if !a.Claim(item.ID, cabinID) {
-        return 0, false
-    }
-    return cabinID, true
+	item, ok := a.calls.Next()
+	if !ok {
+		return 0, false
+	}
+	cabinID, ok := a.Choose(*item)
+	if !ok {
+		return 0, false
+	}
+	if !a.Claim(item.ID, cabinID) {
+		return 0, false
+	}
+	return cabinID, true
 }

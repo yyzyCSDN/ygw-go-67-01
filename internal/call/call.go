@@ -46,18 +46,25 @@ func (r *Registry) Get(id int) (*model.HallCall, bool) {
 }
 
 func (r *Registry) Next() (*model.HallCall, bool) {
-    r.mu.Lock()
-    defer r.mu.Unlock()
-    var oldest *model.HallCall
-    for _, c := range r.calls {
-        if c.State != model.CallPending {
-            continue
-        }
-        if oldest == nil || c.Seq < oldest.Seq {
-            oldest = c
-        }
-    }
-    return oldest, true
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var oldest *model.HallCall
+	for _, c := range r.calls {
+		if c.State != model.CallPending {
+			continue
+		}
+		if oldest == nil || c.Seq < oldest.Seq {
+			oldest = c
+		}
+	}
+	// An empty queue has no head. Return an explicit empty result rather than
+	// a nil pointer the caller would dereference: the group-control idle
+	// tick calls Next overnight, when there are no pending calls, and must
+	// not panic on an empty-queue dequeue.
+	if oldest == nil {
+		return nil, false
+	}
+	return oldest, true
 }
 func (r *Registry) Claim(id int, cabin int) bool {
 	r.mu.Lock()

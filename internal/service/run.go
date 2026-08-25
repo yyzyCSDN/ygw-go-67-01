@@ -76,6 +76,11 @@ func (e *Engine) serveFloor(id int, floor int) error {
 		_ = cab.Board(1)
 	}
 	_ = cab.Unload(1)
+	// Refresh the registry cache after load changes so any consumer that reads
+	// cached snapshots (e.g. CachedCabins) sees the current load rather than a
+	// stale pre-boarding value. This keeps a cabin that just filled up from
+	// being advertised as still having capacity.
+	e.cabins.UpdateCache(id)
 	segment := e.interlock.SegmentFor(floor)
 	e.interlock.Release(id, segment)
 	cab.RemoveStop(floor)

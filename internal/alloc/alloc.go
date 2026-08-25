@@ -17,6 +17,10 @@ func New(calls *call.Registry, cabins *cabin.Registry, rescue *rescue.Manager) *
 	return &Allocator{calls: calls, cabins: cabins, rescue: rescue}
 }
 
+// available reports whether a cabin may accept a new hall call right now.
+// It reads the live snapshot (not the registry cache) so that a cabin that
+// just reached full load is removed from the candidate set immediately,
+// before the cache has been refreshed.
 func (a *Allocator) available(snap model.CabinSnapshot) bool {
 	if snap.Rescuing {
 		return false
@@ -30,16 +34,25 @@ func (a *Allocator) available(snap model.CabinSnapshot) bool {
 	return true
 }
 
+// Candidates returns the cabins eligible to take a new hall call.
+//
+// It reads live snapshots via All() rather than CachedAll(): the cache is only
+// refreshed on explicit UpdateCache calls (e.g. during an HTTP cabins request),
+// so a cabin that just became full would still appear light in the cache until
+// the next refresh. That stale load let the dispatcher pick a full cabin,
+// stranding passengers at peak. Reading live state makes a full cabin drop out
+// of the candidate set the instant its load reaches capacity, and return once
+// load frees up — matching the available() check above.
 func (a *Allocator) Candidates() []model.CabinSnapshot {
-    stale := a.cabins.CachedAll()
-    out := make([]model.CabinSnapshot, 0, len(stale))
-    for _, snap := range stale {
-        if snap.Load >= snap.Capacity {
-            continue
-        }
-        out = append(out, snap)
-    }
-    return out
+	live := a.cabins.All()
+	out := make([]model.CabinSnapshot, 0, len(live))
+	for _, snap := range live {
+		if !a.available(snap) {
+			continue
+		}
+		out = append(out, snap)
+	}
+	return out
 }
 func (a *Allocator) Choose(req model.HallCall) (int, bool) {
 	cands := a.Candidates()

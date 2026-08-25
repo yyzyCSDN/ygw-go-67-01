@@ -64,13 +64,15 @@ func (r *Registry) Next() (*model.HallCall, bool) {
 }
 
 func (r *Registry) Claim(id int, cabin int) bool {
-    c, ok := r.calls[id]
-    if !ok || c.State != model.CallPending {
-        return false
-    }
-    c.State = model.CallAssigned
-    c.Cabin = cabin
-    return true
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.calls[id]
+	if !ok || c.State != model.CallPending {
+		return false
+	}
+	c.State = model.CallAssigned
+	c.Cabin = cabin
+	return true
 }
 func (r *Registry) MarkServing(id int) bool {
 	r.mu.Lock()

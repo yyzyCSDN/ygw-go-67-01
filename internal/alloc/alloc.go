@@ -57,13 +57,16 @@ func (a *Allocator) Choose(req model.HallCall) (int, bool) {
 }
 
 func (a *Allocator) Claim(callID int, cabinID int) bool {
-    item, ok := a.calls.Get(callID)
-    if !ok || item == nil || item.State != model.CallPending {
-        return false
-    }
-    item.State = model.CallAssigned
-    item.Cabin = cabinID
-    return true
+	item, ok := a.calls.Get(callID)
+	if !ok || item == nil {
+		return false
+	}
+	// Delegate the pending→assigned transition to the registry, which
+	// serializes it under its own lock. Two cabins that race to claim the
+	// same call both read CallPending here, but only the first to take the
+	// lock performs the transition; the second observes CallAssigned and
+	// is rejected.
+	return a.calls.Claim(callID, cabinID)
 }
 func (a *Allocator) AssignNext() (int, bool) {
 	item, ok := a.calls.Next()

@@ -47,6 +47,10 @@ func NewRegistry(capacity, floors int, ids ...int) *Registry {
 			direction: model.DirIdle,
 			state:     model.CabinIdle,
 			capacity:  capacity,
+			// 版本从 1 起，保证每次变更后 Snapshot 的 Version 严格递增；
+			// 这样 ApplySnapshot 可用 snap.Version < c.version 判定陈旧快照，
+			// 避免把派梯前取到的旧快照回写、覆盖刚登记的新停靠层。
+			version: 1,
 		}
 		r.cabins[id] = c
 		r.refreshCacheLocked(id)

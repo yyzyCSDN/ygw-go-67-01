@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ElevatorGroupControl 控制台</title>
+<style>
+body { font-family: "Microsoft YaHei", Arial, sans-serif; margin: 24px; background: #f4f6f8; }
+h1 { color: #1f3a5f; }
+.panel { background: #fff; border: 1px solid #d8dee6; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d8dee6; padding: 6px 10px; text-align: left; }
+.ok { color: #1c7c3c; }
+.warn { color: #b24a1b; }
+button { margin-right: 6px; padding: 4px 12px; }
+</style>
+</head>
+<body>
+<h1>智能电梯群控调度系统</h1>
+<div class="panel">
+  <h2>呼梯登记</h2>
+  <input id="floor" type="number" min="1" max="20" value="8">
+  <select id="dir">
+    <option value="up">上行</option>
+    <option value="down">下行</option>
+  </select>
+  <button onclick="dispatch()">派梯</button>
+  <span id="dispatchResult"></span>
+</div>
+<div class="panel">
+  <h2>轿厢状态</h2>
+  <table>
+    <thead><tr><th>轿厢</th><th>楼层</th><th>方向</th><th>状态</th><th>载荷</th><th>停靠</th><th>救援</th></tr></thead>
+    <tbody id="cabins"></tbody>
+  </table>
+</div>
+<div class="panel">
+  <h2>呼梯队列</h2>
+  <table>
+    <thead><tr><th>ID</th><th>楼层</th><th>方向</th><th>状态</th><th>轿厢</th></tr></thead>
+    <tbody id="calls"></tbody>
+  </table>
+</div>
+<div class="panel">
+  <h2>运行统计</h2>
+  <pre id="stats"></pre>
+</div>
+<div class="panel">
+  <h2>最近事件</h2>
+  <ul id="events"></ul>
+</div>
+<script>
+async function refresh() {
+  const cabins = await (await fetch("/api/v1/cabins")).json();
+  const calls = await (await fetch("/api/v1/calls")).json();
+  const stats = await (await fetch("/api/v1/stats")).json();
+  const events = await (await fetch("/api/v1/events")).json();
+  const rows = cabins.live.map(c => {
+    const rescue = c.Rescuing ? '<span class="warn">是</span>' : '<span class="ok">否</span>';
+    return "<tr><td>" + c.ID + "</td><td>" + c.Floor + "</td><td>" + c.Direction +
+      "</td><td>" + c.State + "</td><td>" + c.Load + "/" + c.Capacity +
+      "</td><td>" + c.Stops.join(",") + "</td><td>" + rescue + "</td></tr>";
+  });
+  document.getElementById("cabins").innerHTML = rows.join("");
+  const callRows = calls.map(c => "<tr><td>" + c.ID + "</td><td>" + c.Floor + "</td><td>" +
+    c.Direction + "</td><td>" + c.State + "</td><td>" + c.Cabin + "</td></tr>");
+  document.getElementById("calls").innerHTML = callRows.join("");
+  document.getElementById("stats").textContent = JSON.stringify(stats, null, 2);
+  const items = events.slice(-10).map(e => "<li>" + new Date(e.At).toLocaleTimeString() +
+    " [" + e.Kind + "] " + e.Message + "</li>");
+  document.getElementById("events").innerHTML = items.join("");
+}
+async function dispatch() {
+  const floor = document.getElementById("floor").value;
+  const dir = document.getElementById("dir").value;
+  const body = new URLSearchParams({ floor: floor, dir: dir });
+  const res = await fetch("/api/v1/dispatch", { method: "POST", body: body });
+  const data = await res.json();
+  document.getElementById("dispatchResult").textContent = "结果: " + JSON.stringify(data);
+  refresh();
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

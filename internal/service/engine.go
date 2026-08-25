@@ -81,7 +81,12 @@ func (e *Engine) Step() error {
 	if !e.running {
 		e.running = true
 	}
-	if _, ok := e.alloc.AssignNext(); ok {
+	// Route the auto-dispatch through the Dispatcher so the target floor is
+	// written into the cabin's stop table, the call advances to Serving, and the
+	// hall is announced — the same invariants as an explicit dispatch. Going
+	// through alloc.AssignNext instead only Claimed the call, so the cabin ran on
+	// stale stops and over-stationed the requested floor.
+	if _, ok := e.dispatch.AssignNext(); ok {
 		e.stats.AddDispatch()
 		e.events.Add("dispatch", "queued hall call assigned")
 	}

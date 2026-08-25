@@ -60,6 +60,14 @@ func (a *Allocator) Claim(callID int, cabinID int) bool {
 	return a.calls.Claim(callID, cabinID)
 }
 
+// AssignNext claims the oldest pending hall call for the best cabin, but does
+// NOT write the target floor into the cabin's stop table, advance the call to
+// Serving, or announce the hall. Using it for dispatch therefore leaves the
+// cabin running on stale stops and over-stations the requested floor.
+//
+// Deprecated: use dispatch.Dispatcher.AssignNext, which drains the call through
+// the full Dispatch write path (stop table + Serving + announce). This method
+// is retained only as a Choose+Claim helper and must not be used as a dispatch.
 func (a *Allocator) AssignNext() (int, bool) {
 	item, ok := a.calls.Next()
 	if !ok || item == nil {

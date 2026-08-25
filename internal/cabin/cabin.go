@@ -219,14 +219,23 @@ func (c *Cabin) StopRecords() []model.StopRecord {
 }
 
 func (c *Cabin) AddStop(floor int) error {
-    c.mu.Lock()
-    defer c.mu.Unlock()
-    if floor < 1 || floor > c.maxFloor {
-        return errors.New("floor out of range")
-    }
-    c.seq++
-    c.version++
-    return nil
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if floor < 1 || floor > c.maxFloor {
+		return errors.New("floor out of range")
+	}
+	// Keep the stop table (stops) and the execution plan (plan) in sync so the
+	// cabin picks up the new floor regardless of whether a plan is set: NextStop
+	// consults plan first, then falls back to ordering stops.
+	if !hasFloor(c.stops, floor) {
+		c.stops = insertSorted(c.stops, floor)
+	}
+	if !hasFloor(c.plan, floor) {
+		c.plan = insertPlanned(c.plan, floor, c.floor, c.direction)
+	}
+	c.seq++
+	c.version++
+	return nil
 }
 func (c *Cabin) RemoveStop(floor int) {
 	c.mu.Lock()
